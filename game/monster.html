@@ -315,6 +315,7 @@ function txtFx(s,x,y,c){FX.push({k:'txt',s,x,y,vx:0,vy:-90,t:0,l:1.2,c});}
 let waitOK=null;
 function press(k){audio();
  if(MENU){const M=MENU,n=M.items.length;const step=d=>{let s=M.sel;for(let i=0;i<n;i++){s=(s+d+n)%n;if(!M.items[s].off)break;}M.sel=s;M.dw=M.dwell;SFX.sel();};
+  if(!M.armed&&typeof k!=='number'&&k!=='back'){M.armed=true;M.dw=M.dwell;SFX.sel();return;}
   if(k==='ok'||k==='right')step(1);else if(k==='left')step(-1);else if(k==='down')step(M.cols||1);else if(k==='up')step(-(M.cols||1));
   else if(typeof k==='number'&&k<n&&!M.items[k].off){M.sel=k;M.done(k);}else if(k==='back'&&M.back!=null){M.done(M.back);}return;}
  if(waitOK&&(k==='ok'||k==='back')){const f=waitOK;waitOK=null;f();}}
@@ -367,7 +368,7 @@ function shade(hex,p){const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Ma
 
 /* ---------- 메뉴 그리기 ---------- */
 let DT=0.016;
-function drawMenu(){const M=MENU;if(!M)return;M.dw-=DT;M.rects=[];
+function drawMenu(){const M=MENU;if(!M)return;if(M.armed)M.dw-=DT;M.rects=[];
  if(M.lay==='quiz'){const n=M.items.length,bw=1640/n-20;M.items.forEach((it,i)=>{const x=140+i*(bw+20),y=860;M.rects.push([x,y,bw,140]);const s=i===M.sel;box(x,y,bw,140,s?'#fde047':'#fffdf5',s?'#b45309':'#1e293b');
    otxt(String(i+1),x+36,y+36,34,'#fff');txt(it.t,x+bw/2,y+80,46,'#0f172a','center',900,bw-40);});}
  else if(M.lay==='bottom'){const cw=(W-120)/3;M.items.forEach((it,i)=>{const x=40+(i%3)*(cw+20),y=842+Math.floor(i/3)*88,s=i===M.sel;M.rects.push([x,y,cw,80]);box(x,y,cw,80,s?'#fde047':it.off?'#e2e8f0':'#fffdf5',s?'#b45309':'#1e293b');
@@ -380,7 +381,7 @@ function drawMenu(){const M=MENU;if(!M)return;M.dw-=DT;M.rects=[];
     txt((s?'▶ ':'  ')+it.t,x+20,y+(it.s?26:38),36,it.off?'#94a3b8':'#0f172a','left',900,w-40);if(it.s)txt(it.s,x+64,y+60,22,it.off?'#94a3b8':'#475569','left',800,w-80);});}
  // 자동 선택 타이머
  const p=Math.max(0,M.dw/M.dwell),bx=W/2-300,by=H-34;ctx.fillStyle='rgba(15,23,42,.85)';rr(bx-20,by-26,640,52,26);ctx.fill();ctx.fillStyle='#fde047';rr(bx+250,by-9,(1-p)*360,18,9);ctx.fill();
- txt(`⏳ ${Math.ceil(M.dw)}초 · OK=다음`,bx,by,26,'#fff','left');
+ if(M.armed)txt(`✅ ${Math.ceil(M.dw)}초 뒤 선택 · OK=다음`,bx,by,26,'#fff','left');else{ctx.fillStyle='rgba(15,23,42,.85)';rr(bx-20,by-26,640,52,26);ctx.fill();txt('👆 OK를 눌러 고르기 시작 (시간 제한 없음)',bx+300,by,26,'#fde047','center');}
  if(M.dw<=0)M.done(M.sel);}
 
 /* ---------- 화면 그리기 ---------- */
@@ -426,9 +427,9 @@ async function quiz(){const A=wordList(),w=pickWord();if(!w)return true;
  const others=A.filter(x=>x.w!==w.w&&x.ko!==w.ko);const opts=[w];while(opts.length<3&&others.length){const x=others.splice(Math.floor(Math.random()*others.length),1)[0];opts.push(x);}opts.sort(()=>Math.random()-.5);
  const mode=w.ex&&Math.random()<0.25?2:Math.random()<0.5?0:1;
  if(mode===0)QZ={head:'이 영어 단어의 뜻은?',big:w.w,small:''};else if(mode===1)QZ={head:'이 뜻의 영어 단어는?',big:w.ko,small:''};else QZ={head:'빈칸에 들어갈 단어는?',big:w.ex.replace('___','_____'),small:'('+w.ko+')'};
- if(mode!==1)speak(w.w);
- const i=await choose(opts.map(o=>({t:mode===0?o.ko:o.w})),{lay:'quiz',dwell:6});const ok=opts[i]===w;
- if(ok){G.right[w.w]=(G.right[w.w]||0)+1;if(G.wrong[w.w])G.wrong[w.w]--;SFX.right();QZ.head='⭕ 정답!';QZ.small=w.w+' = '+w.ko;}
+ if(mode===0)speak(w.w);
+ const i=await choose(opts.map(o=>({t:mode===0?o.ko:o.w})),{lay:'quiz',dwell:3.5});const ok=opts[i]===w;
+ if(ok){G.right[w.w]=(G.right[w.w]||0)+1;if(G.wrong[w.w])G.wrong[w.w]--;SFX.right();QZ.head='⭕ 정답!';QZ.small=w.w+' = '+w.ko;if(mode!==0)speak(w.w);}
  else{G.wrong[w.w]=(G.wrong[w.w]||0)+1;SFX.wrong();QZ.head='❌ 아쉬워요! 정답은';QZ.big=w.w;QZ.small=w.ko;speak(w.w);}
  await sleep(ok?900:2200);QZ=null;return ok;}
 
